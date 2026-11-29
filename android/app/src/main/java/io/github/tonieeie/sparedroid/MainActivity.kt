@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
+        // 前台待命：被拉到前面时顺便点亮屏幕（熄屏状态下拉起也能亮）
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(cfg.standby)
         Uploader.start(this)
         // Android 13 起要允许通知，常驻的「运行中」通知才显示出来（不给也照样在后台跑）
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -133,6 +135,11 @@ class MainActivity : Activity() {
             Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
         })
         col.addView(dump)
+        col.addView(Switch(this).apply {
+            text = "前台待命（推荐开）：做完操作回到本页面、保持亮屏，防止被系统杀掉"
+            isChecked = cfg.standby
+            setOnCheckedChangeListener { _, on -> cfg.standby = on; applyStandby() }
+        })
 
         col.addView(label("—— 功能开关（关掉的功能，服务器发来也不执行）——"))
         val boxes = Features.ALL.associate { f ->
@@ -173,11 +180,40 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(refresher)
+        Status.standbyVisible = true
+        applyStandby()
     }
 
     override fun onPause() {
         handler.removeCallbacks(refresher)
+        handler.removeCallbacks(dimmer)
+        Status.standbyVisible = false
         super.onPause()
+    }
+
+    // ---- 前台待命：这个页面显示时保持亮屏，一分钟没人碰就调到最暗；一碰就恢复 ----
+
+    private val dimmer = Runnable { setBrightness(0.02f) }
+
+    private fun setBrightness(level: Float) {
+        window.attributes = window.attributes.apply { screenBrightness = level }
+    }
+
+    private fun applyStandby() {
+        handler.removeCallbacks(dimmer)
+        if (cfg.standby) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setBrightness(android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+            handler.postDelayed(dimmer, 60_000)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setBrightness(android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (cfg.standby) applyStandby()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

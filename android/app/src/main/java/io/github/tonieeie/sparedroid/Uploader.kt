@@ -92,18 +92,62 @@ object Uploader {
      * 表现是"权限是开的，但一条通知都收不到"，而且不报任何错。每次心跳前检查一次，
      * 发现没连上就请系统重新绑定。
      */
+    private var rebindTries = 0
+    private var lastToggleAt = 0L
+
     private fun ensureListenerBound() {
-        if (Status.listenerConnected) return
+        if (Status.listenerConnected) {
+            rebindTries = 0
+            return
+        }
         val cn = ComponentName(appCtx, AppNotificationListener::class.java)
         val enabled = Settings.Secure.getString(appCtx.contentResolver, "enabled_notification_listeners")
             ?.split(":")?.any { it == cn.flattenToString() } == true
         if (!enabled) return
+        rebindTries++
         runCatching { NotificationListenerService.requestRebind(cn) }
             .onFailure { Status.error("请求重新绑定通知监听失败：${it.message}") }
+        // 有的手机上 requestRebind 不管用（真机上授权开着却连续 21 小时没连上，只能手动关开一次）。
+        // 请求两次还没连上，就自己把监听组件关掉再打开 —— 等于替人做了那一次"关开"，系统会重新绑定。
+        // 十分钟最多做一次，免得来回抖。
+        val now = System.currentTimeMillis()
+        if (rebindTries >= 2 && now - lastToggleAt > 10 * 60_000) {
+            lastToggleAt = now
+            runCatching {
+                val pm = appCtx.packageManager
+                pm.setComponentEnabledSetting(
+                    cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+                pm.setComponentEnabledSetting(
+                    cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+            }.onFailure { Status.error("强制重连通知监听失败：${it.message}") }
+        }
+    }
+
+    private var screenOffBeats = 0
+
+    /**
+     * 前台待命开着、待命页面却没在显示（比如有人按了电源键），而且屏幕连续两次心跳都是黑的：
+     * 把待命页面拉回来（顺便点亮屏幕）。屏幕亮着时不动 —— 可能有人正在用这台手机。
+     */
+    private fun ensureStandby(cfg: Config) {
+        val pm = appCtx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (!cfg.standby || Status.standbyVisible || CommandRunner.busy || pm.isInteractive) {
+            screenOffBeats = 0
+            return
+        }
+        if (++screenOffBeats >= 2) {
+            screenOffBeats = 0
+            BotAccessibilityService.instance?.backToStandby()
+        }
     }
 
     private fun sendHeartbeat(base: String, token: String, cfg: Config, queue: EventQueue) {
         ensureListenerBound()
+        runCatching { ensureStandby(cfg) }
         val body = Status.toJson(queue.count()).apply {
             put("device_id", cfg.deviceId)
             put("sent_at", System.currentTimeMillis())

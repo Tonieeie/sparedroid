@@ -19,6 +19,8 @@ object Status {
     @Volatile var lastError: String = ""
     @Volatile var lastErrorAt = 0L
     @Volatile var lastCommand: String = ""
+    /** 本 App 的页面此刻是否正显示在屏幕上（前台待命）。 */
+    @Volatile var standbyVisible = false
 
     fun error(msg: String) {
         lastError = msg
@@ -29,6 +31,7 @@ object Status {
         put("accessibility_connected", accessibilityConnected)
         put("listener_connected", listenerConnected)
         put("keep_alive", KeepAliveService.running)
+        put("standby_visible", standbyVisible)
         put("last_notification_at", lastNotificationAt)
         put("last_wecom_event_at", lastWeComEventAt)
         put("last_upload_ok_at", lastUploadOkAt)
@@ -42,5 +45,5 @@ object Status {
 
 /** 不开 buildConfig 生成，版本号手写一份，跟 app/build.gradle.kts 保持一致。 */
 object BuildConfigCompat {
-    const val VERSION_NAME = "0.4.0"
+    const val VERSION_NAME = "0.4.1"
 }

@@ -214,7 +214,11 @@ object CommandRunner {
         } finally {
             // 操作完回桌面：停在某个会话里时，那个会话的新消息不会再弹通知，就漏了。
             if (touchedUi && args.optBoolean("return_home", true)) {
-                runCatching { svc?.goHome(); Thread.sleep(500) }
+                runCatching {
+                    // 前台待命开着就回自己的页面（防止被系统当成闲置后台杀掉），否则照旧回桌面
+                    if (Config(ctx).standby) svc?.backToStandby() else svc?.goHome()
+                    Thread.sleep(500)
+                }
             }
             runCatching { svc?.releaseScreen() } // 放手，之后按系统设置自己熄屏
             busy = false

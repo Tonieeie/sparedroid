@@ -156,7 +156,7 @@ Skill only: `cp -r skills/sparedroid ~/.claude/skills/` (or into a project's `.c
 ## Risks
 
 This is unofficial automation; WeCom may restrict the account. Use a dedicated account, keep the default
-rate limits, start with one or two groups. The phone must stay plugged in with the lock screen set to None; it wakes the screen itself before acting, and a persistent "SpareDroid running" notification keeps it from being stopped while the screen is off. See [docs/faq.md](docs/faq.md).
+rate limits, start with one or two groups. The phone must stay plugged in with the lock screen set to None; a persistent "SpareDroid running" notification keeps it from being stopped while the screen is off, and by default it waits on its own page with the screen dimmed (standby), because some phones kill background apps at night and switch their accessibility service off with them. See [docs/phone-setup.md](docs/phone-setup.md).
 
 ## License
 

@@ -46,6 +46,17 @@ class Config(ctx: Context) {
         get() = sp.getStringSet("features", null)?.toSet() ?: Features.DEFAULTS
         set(v) = sp.edit().putStringSet("features", v.filter { k -> Features.ALL.any { it.key == k } }.toSet()).apply()
 
+    /**
+     * 前台待命：每次指令做完回到本 App 的页面（不回桌面），这个页面显示时保持亮屏，一分钟没人碰自动调暗。
+     *
+     * 为什么：有的手机（真机上是 OPPO / ColorOS、Android 10）每天凌晨把后台的本 App 杀掉、
+     * 顺手关掉它的无障碍开关，常驻通知、应用速冻、省电设置都挡不住。系统几乎不杀"正显示在屏幕上的 App"，
+     * 改成待在前台后连续 6 天没再被杀。不想让手机一直亮屏可以在设置页关掉。
+     */
+    var standby: Boolean
+        get() = sp.getBoolean("standby", true)
+        set(v) = sp.edit().putBoolean("standby", v).apply()
+
     /** 侦察模式：企业微信每换一个界面就把整棵控件树传上去，用于摸清新版界面结构。 */
     var dumpMode: Boolean
         get() = sp.getBoolean("dump_mode", false)

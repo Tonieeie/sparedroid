@@ -53,18 +53,26 @@ in `phone_status`):
 |---|---|---|
 | crash + a stack trace line | a bug in the app | open an issue with that line, phone model and Android version |
 | `user_requested` / `user_stopped` | force-stopped by hand or by a phone-manager / cleaner app | exclude SpareDroid in the phone manager, lock it in recent apps |
-| `signaled` / `low_memory` / `excessive_resource_usage` | the system killed it in the background | battery optimisation off, vendor "auto-start" / "background activity" allowed, keep the keep-alive notification |
+| `signaled` / `low_memory` / `excessive_resource_usage` | the system killed it in the background | keep **standby** on (below), battery optimisation off, vendor "auto-start" / "background activity" allowed, keep the keep-alive notification |
 | `permission_change` | a permission was changed (often accessibility itself) | check who / what changes it; some security apps do this |
 | "the phone rebooted recently" | power loss or an update | keep it plugged in; after a reboot open the app once |
 | "unknown" | Android 10 or older does not say | usually the system killed it; same fixes as `signaled` |
 
+**Standby (phone app 0.4.1+, on by default)** is the fix that worked on a real phone (OPPO / ColorOS, Android 10)
+that killed the app every night at 2-5 am and turned accessibility off with it: after each command the app returns
+to its own page instead of the home screen, keeps the screen on and dims it after a minute. One more kill on the
+first night, then none for six days. Check the heartbeat's `standby_visible`: if it is false at night, the page was
+not in front (someone pressed power or opened another app); the app brings it back about two minutes after the
+screen goes dark.
+
 The heartbeat also carries `a11y_enabled` / `listener_enabled`: whether the system switches themselves are on.
-"Switch on but not connected" usually recovers by opening the app; "switch off" needs a person in Settings.
+"Listener switch on but not connected" recovers by itself from 0.4.1 (the app re-requests binding, then toggles
+its listener component off and on); "switch off" needs a person in Settings.
 
 ## The screen went off and replies fail
 
-Developer options → "Stay awake while charging", and screen lock "none". Listening still works with the screen
-off; acting doesn't.
+Keep standby on (the app page keeps the screen on), and set the screen lock to "none". With standby off, the app
+wakes the screen before acting. Listening still works with the screen off; acting doesn't.
 
 ## A new app version broke something
 

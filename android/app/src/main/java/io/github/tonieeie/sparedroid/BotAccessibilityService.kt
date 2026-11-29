@@ -182,6 +182,25 @@ class BotAccessibilityService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
+    /**
+     * 回到本 App 的页面待命（前台待命开着时代替回桌面）。
+     * 从无障碍服务里拉起页面是系统允许的（普通后台服务不行）。拉不起来就退回到回桌面。
+     */
+    fun backToStandby() {
+        try {
+            startActivity(
+                android.content.Intent(this, MainActivity::class.java).addFlags(
+                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            )
+        } catch (e: Exception) {
+            Status.error("回到待命页面失败：${e.message}")
+            goHome()
+        }
+    }
+
     private var screenLock: android.os.PowerManager.WakeLock? = null
 
     /**
