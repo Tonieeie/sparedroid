@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.tonieeie.sparedroid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.4.1"
+        versionCode = 8
+        versionName = "0.4.2"
     }
 
     buildTypes {
@@ -29,6 +29,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    buildFeatures {
+        // 生成 BuildConfig，心跳和设置页的版本号直接取 versionName，不再手抄。
+        buildConfig = true
     }
 }
 

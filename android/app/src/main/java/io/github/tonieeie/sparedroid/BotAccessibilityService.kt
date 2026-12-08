@@ -669,7 +669,10 @@ class BotAccessibilityService : AccessibilityService() {
         return "${m.widthPixels}x${m.heightPixels}"
     }
 
-    /** 标题栏（屏幕顶部 15% 内）有一行字是会话名，允许带成员数后缀 "群名(8)"。 */
+    /**
+     * 标题栏（屏幕顶部 15% 内）有一行字是会话名，允许带成员数后缀 "群名(8)"，
+     * 也允许被企业微信截短的长群名，规则见 [titleNameMatches]。
+     */
     private fun titleMatches(root: AccessibilityNodeInfo, chat: String): Boolean {
         val limit = resources.displayMetrics.heightPixels * 0.15
         var hit = false
@@ -678,7 +681,7 @@ class BotAccessibilityService : AccessibilityService() {
             if (hit) return@walk
             val t = n.text?.toString()?.trim() ?: return@walk
             n.getBoundsInScreen(r)
-            if (r.top < limit && (t == chat || t.startsWith("$chat(") || t.startsWith("$chat（"))) hit = true
+            if (r.top < limit && titleNameMatches(t, chat)) hit = true
         }
         return hit
     }

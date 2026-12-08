@@ -43,7 +43,10 @@ object Status {
     }
 }
 
-/** 不开 buildConfig 生成，版本号手写一份，跟 app/build.gradle.kts 保持一致。 */
+/**
+ * 版本号直接取 app/build.gradle.kts 里的 versionName（BuildConfig 生成）。
+ * 以前手写一份常量，升级时忘了改，心跳就一直报旧版本。
+ */
 object BuildConfigCompat {
-    const val VERSION_NAME = "0.4.1"
+    val VERSION_NAME: String get() = BuildConfig.VERSION_NAME
 }
