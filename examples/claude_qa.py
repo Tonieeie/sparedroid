@@ -58,39 +58,46 @@ def _knowledge() -> str:
     return path.read_text(encoding="utf-8")
 
 
-def handle(msg: Message, bot) -> str | None:
-    question = msg.body.strip()
-    if not question:
-        return "有什么可以帮你的？@我 + 你的问题就好～"
+def ask(system: str, content: str) -> str:
+    """One Claude call with a cached system prompt. Returns the answer text, or ``""`` when there is
+    none to give (API error, refusal, empty answer) - callers treat ``""`` like a hand-off.
+    Shared with examples.ai_auto_reply."""
     try:
         response = _client().beta.messages.create(
             model=os.environ.get("SPAREDROID_AI_MODEL", "claude-opus-5-5"),
             max_tokens=1024,
-            # Group-chat Q&A doesn't need deep reasoning; low effort keeps replies fast and cheap.
+            # Chat Q&A doesn't need deep reasoning; low effort keeps replies fast and cheap.
             output_config={"effort": "low"},
             system=[{
                 "type": "text",
-                "text": SYSTEM.format(knowledge=_knowledge()),
+                "text": system,
                 # The knowledge file is the same on every question: cache it.
                 "cache_control": {"type": "ephemeral"},
             }],
-            messages=[{"role": "user", "content": f"{msg.sender} 问：{question}"}],
+            messages=[{"role": "user", "content": content}],
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
     except anthropic.RateLimitError:
         log.warning("Claude rate limited")
-        return HANDOFF
+        return ""
     except anthropic.APIStatusError as e:
         log.warning("Claude API error %s: %s", e.status_code, e.message)
-        return HANDOFF
+        return ""
     except anthropic.APIConnectionError:
         log.warning("cannot reach the Claude API")
-        return HANDOFF
+        return ""
 
     if response.stop_reason == "refusal":
-        return HANDOFF
-    answer = "".join(b.text for b in response.content if b.type == "text").strip()
+        return ""
+    return "".join(b.text for b in response.content if b.type == "text").strip()
+
+
+def handle(msg: Message, bot) -> str | None:
+    question = msg.body.strip()
+    if not question:
+        return "有什么可以帮你的？@我 + 你的问题就好～"
+    answer = ask(SYSTEM.format(knowledge=_knowledge()), f"{msg.sender} 问：{question}")
     if not answer or "HANDOFF" in answer:
         # Tell the team someone needs a human; the customer gets a polite holding reply.
         bot.alert(f"**SpareDroid**: 「{msg.chat}」 里 {msg.sender} 的问题需要人工：{question[:200]}")

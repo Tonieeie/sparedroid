@@ -83,11 +83,13 @@ reply "HANDOFF" otherwise and `bot.alert` the team. Never let the model decide t
 
 **Forwarding notifications.** `examples/notify_forward.py`: filter by keyword, POST to a webhook.
 
+**Auto-replying in other chat apps.** `bot.quick_reply(n, text)` answers through the notification's reply box (WhatsApp, Telegram, SMS, ... - check `n.can_quick_reply`). Never auto-reply when `n.from_me` is true, and dedupe per `(n.app, n.chat, n.latest)`: apps re-post notifications and echo your own reply back. `examples/auto_reply.py` has these guards as `should_answer()` / `remember_sent()`; reuse them.
+
 ## Ready-made examples
 
 `examples.echo:handle`, `examples.keyword_faq:handle`, `examples.claude_qa:handle` (needs `ANTHROPIC_API_KEY`,
 `pip install "sparedroid[ai]"`), `examples.order_intake:handle`, `examples.notify_forward`,
-`examples.screen_watch`. Read the docstring at the top of each for its environment variables.
+`examples.screen_watch`, `examples.auto_reply`, `examples.ai_auto_reply`. Read the docstring at the top of each for its environment variables.
 
 ## Testing a handler without a phone
 

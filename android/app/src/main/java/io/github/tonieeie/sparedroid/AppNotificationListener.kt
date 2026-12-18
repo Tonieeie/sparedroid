@@ -60,7 +60,7 @@ class AppNotificationListener : NotificationListenerService() {
         }
 
         val chat = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: title
-        if (chat != null && n.contentIntent != null) ChatRegistry.put(chat, n.contentIntent, n.actions?.toList() ?: emptyList())
+        if (chat != null && n.contentIntent != null) ChatRegistry.put(chat, n.contentIntent, n.actions?.toList() ?: emptyList(), sbn.packageName)
 
         val payload = JSONObject().apply {
             put("key", sbn.key)

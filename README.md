@@ -106,6 +106,7 @@ App 不申请定位、通讯录、短信、相机、麦克风、存储权限。
 | 手机 App 0.4.0：崩溃记录与退出原因上报、系统开关状态、回调防崩 | ⚠️ 通过编译和单元测试，**尚未真机验证** |
 | 手机 App 0.4.2：群名太长、标题被截短的群也能认出来（去掉成员数后至少 8 个字的开头）；心跳版本号取自构建配置 | ⚠️ 通过编译，标题截短的修复**尚未在这一版真机验证**；发文件选聊天仍要求名字完全一致 |
 | 其它聊天应用的发消息 / 引用 | ⚠️ 需要设置按钮文字（`SPAREDROID_SEND_LABEL` 等），未验证 |
+| 手机 App 0.5.0 + 服务器 0.6.0：任意聊天应用里自动回复（`bot.quick_reply`、`examples.auto_reply`、`examples.ai_auto_reply`）；不同应用里同名的会话分开记 | ⚠️ 通过编译和单元测试，**尚未真机验证**；只能回通知上带「回复」按钮的应用 |
 
 欢迎用 [兼容性反馈](https://github.com/Tonieeie/sparedroid/issues/new/choose) 告诉我们你的机型和应用。
 
@@ -201,6 +202,7 @@ SPAREDROID_FEATURES=read,reply                   # 只要这两项
 | `return "文字"` / `return Reply(text, quote=True)` | 回复 / 引用原消息回复 |
 | `bot.reply(msg_id, text, quote=True)` | 以后再回某条消息（比如订单处理完） |
 | `bot.send(chat, text)` | 往某个会话发一句话 |
+| `bot.quick_reply(n, text)` | 用通知自带的「回复」框回这个会话（任何有回复按钮的应用；不亮屏、不开应用，没有回复框就失败，不会去点界面） |
 | `bot.send_file(chat, path, caption=...)` | 把文件发到某个会话 |
 | `bot.send_image(chat, path, caption=...)` | 把图片发到某个会话（显示为图片） |
 | `bot.run(steps, tag=...)` | 在任意受控应用里执行一串通用动作（见下表） |
@@ -360,7 +362,33 @@ SPAREDROID_HANDLER=examples.notify_forward     # 通知 → webhook
 SPAREDROID_HANDLER=examples.screen_watch       # 定时读屏，数值变化时提醒
 ```
 
-### 4. 关键词 FAQ（不用 AI）
+### 4. 任意聊天应用里自动回复（WhatsApp / Telegram / 短信 …）
+
+手机读到新消息的通知，直接用通知上的「回复」框回复，**不用亮屏、不用打开应用**。
+WhatsApp、Telegram、Signal、Messenger、Google 短信、LINE、Slack 等通知带「回复」按钮的应用都能用；
+微信的安卓通知没有回复框，会自动跳过。
+
+```bash
+SPAREDROID_APPS=com.whatsapp,org.telegram.messenger,com.google.android.apps.messaging
+
+# 关键词自动回复 + 非工作时间「稍后回复您」，改 JSON 就能用，不花钱
+SPAREDROID_HANDLER=examples.auto_reply
+AUTO_REPLY_RULES=examples/auto_reply.example.json
+
+# 或者：让 Claude 按你的资料回答私信，答不了就不回、通知你的团队
+SPAREDROID_HANDLER=examples.ai_auto_reply
+SPAREDROID_KNOWLEDGE=examples/knowledge.example.md
+```
+
+自动回复最常见的事故，例子里都挡住了：
+- **不回自己**：回复后应用会更新通知、把你那句也带进来，例子能认出来，不会自己回自己；
+- **同一条只回一次**：应用重复弹同一条通知也不会重复回；
+- **两个机器人互相回**：同一句关键词回复对同一个人 10 分钟内只发一次，「稍后回复」默认 2 小时一次；
+- **默认不在群里自动回复**（`"groups": true` 打开）；SpareDroid 本身的每分钟限流照样生效。
+
+和企业微信一样，请用专用的手机号 / 账号：自动回复是以这个账号的名义发出去的。
+
+### 5. 关键词 FAQ（不用 AI）
 
 改一个 JSON 文件就能用，零成本、回答完全可控。
 

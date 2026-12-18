@@ -114,7 +114,8 @@ object CommandRunner {
                 val chat = args.getString("chat")
                 val text = args.getString("text")
                 if (text.isBlank()) throw CmdError("empty_text", "要发送的内容为空")
-                val entry = ChatRegistry.get(chat)
+                // 服务器给了应用包名就只找那个应用里的会话（WhatsApp 和企业微信里可能有同名的会话）
+                val entry = ChatRegistry.get(chat, args.optString("app").ifEmpty { null })
                 if (entry?.reply != null) {
                     quickReply(ctx, entry.reply, text)
                     result.put("chat", chat).put("method", "quick_reply").put("ok", true)

@@ -56,6 +56,36 @@ class Notification:
     raw: dict
     """Everything the phone sent (big_text, text_lines, messages, ...)."""
 
+    @property
+    def can_quick_reply(self) -> bool:
+        """The notification has a reply box, so ``bot.quick_reply`` can answer without opening the app."""
+        return bool(self.raw.get("can_quick_reply"))
+
+    @property
+    def is_group(self) -> bool:
+        """The app marked this as a group conversation (not every app sets it)."""
+        return bool(self.raw.get("is_group"))
+
+    @property
+    def sender(self) -> str:
+        """Who wrote the latest message, when the app says so (MessagingStyle); else ``""``."""
+        messages = self.raw.get("messages") or []
+        return (messages[-1].get("sender") or "") if messages else ""
+
+    @property
+    def latest(self) -> str:
+        """The latest message on its own (MessagingStyle), else the notification text."""
+        messages = self.raw.get("messages") or []
+        return (messages[-1].get("text") or "") if messages else self.text
+
+    @property
+    def from_me(self) -> bool:
+        """Best guess that the latest message is your own - e.g. the notification an app updates after
+        you (or the bot) replied. Android marks your own messages with no sender. Never auto-reply to these,
+        or the bot ends up answering itself."""
+        messages = self.raw.get("messages") or []
+        return bool(messages) and not messages[-1].get("sender")
+
 
 @dataclass(frozen=True)
 class Screen:
@@ -106,6 +136,14 @@ class Actions(Protocol):
 
     def send_image(self, chat: str, path: Path | str, *, caption: str = "") -> str:
         """Share an image into a chat (shows as a picture, not a file attachment)."""
+
+    def quick_reply(self, n: Notification | str, text: str, *, app: str = "") -> str:
+        """Answer through the notification's own reply box - works in any app that offers one
+        (WhatsApp, Telegram, Messages, ...), without unlocking or opening the app.
+
+        ``n`` is the Notification (or a chat name plus ``app=``). Never falls back to tapping
+        through the app: if the chat's latest notification has no reply box, the command fails.
+        """
 
     def alert(self, text: str) -> None:
         """Tell your team (SPAREDROID_ALERT_WEBHOOK), e.g. "this customer needs a human"."""

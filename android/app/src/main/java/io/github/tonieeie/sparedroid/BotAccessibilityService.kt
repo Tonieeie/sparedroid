@@ -110,7 +110,7 @@ class BotAccessibilityService : AccessibilityService() {
     // ---------- 以下供 CommandRunner 在后台线程调用 ----------
 
     fun openChat(chat: String) {
-        val entry = ChatRegistry.get(chat)
+        val entry = ChatRegistry.get(chat, WEWORK_PACKAGE) ?: ChatRegistry.get(chat)  // 聊天界面流程是企业微信的，同名时先认企业微信的会话
             ?: throw CmdError("no_route", "最近没有收到「$chat」的通知，打不开这个会话（App 重启后要等对方再发一条）")
 
         val opts: Bundle? = if (Build.VERSION.SDK_INT >= 34) {

@@ -374,6 +374,22 @@ class Bot:
             return self.store.enqueue("run", {"steps": steps}, ttl_s=ttl_s,
                                       context={"purpose": "run", "tag": tag})["id"]
 
+    def quick_reply(self, n: Notification | str, text: str, *, app: str = "", ttl_s: int = 600) -> str:
+        """Answer through the notification's reply box (any app that has one); never taps through the app.
+
+        Short default TTL: an auto-reply that arrives half an hour late is worse than none.
+        """
+        self._need("quick_reply")
+        chat, app = (n.chat, n.app) if isinstance(n, Notification) else (n, app)
+        if not chat or not text.strip():
+            raise ValueError("quick_reply needs a chat and some text")
+        with self.lock:
+            if not self._allow(chat):
+                self.alert(f"**SpareDroid**: rate limit hit in 「{chat}」; dropped an auto-reply.")
+                return ""
+            return self.store.enqueue("quick_reply", {"chat": chat, "app": app, "text": text},
+                                      ttl_s=ttl_s, context={"purpose": "quick_reply", "app": app})["id"]
+
     def send(self, chat: str, text: str, *, ttl_s: int = REPLY_TTL_S) -> str:
         self._need("reply")
         with self.lock:
@@ -466,7 +482,8 @@ class Bot:
                 self.alert(f"**SpareDroid**: could not read 「{cmd['args'].get('chat')}」 after "
                            f"{cmd['context'].get('sender', 'someone')} mentioned the bot ({why}).")
             return
-        what = {"share_file": "a file", "reply_quote": "a reply", "send_text": "a message"}[cmd["type"]]
+        what = {"share_file": "a file", "reply_quote": "a reply", "send_text": "a message",
+                "quick_reply": "an auto-reply"}.get(cmd["type"], cmd["type"])
         self.alert(f"**SpareDroid**: {what} for 「{cmd['args'].get('chat')}」 did not go out ({why}). "
                    f"Please check the group and send it by hand if needed.\n> {cmd['args'].get('text', cmd['args'].get('filename', ''))[:200]}")
 

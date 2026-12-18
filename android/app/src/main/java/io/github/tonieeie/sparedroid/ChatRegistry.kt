@@ -21,18 +21,29 @@ object ChatRegistry {
         val actions: List<android.app.Notification.Action> = emptyList(),
     )
 
-    private const val MAX = 300
+    // 每个会话存两份：按「应用 + 会话名」（快捷回复用，不同应用里同名的会话不会串）和只按会话名（企业微信流程沿用）
+    private const val MAX = 600
+    private const val SEP = "\u0000"
     private val map = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) = size > MAX
     }
 
-    fun put(chat: String, intent: PendingIntent, actions: List<android.app.Notification.Action> = emptyList()) =
-        synchronized(map) {
-            val reply = actions.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
-            map[chat] = Entry(intent, System.currentTimeMillis(), reply, actions)
-        }
+    fun put(
+        chat: String,
+        intent: PendingIntent,
+        actions: List<android.app.Notification.Action> = emptyList(),
+        app: String = "",
+    ) = synchronized(map) {
+        val reply = actions.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
+        val entry = Entry(intent, System.currentTimeMillis(), reply, actions)
+        map[chat] = entry
+        if (app.isNotEmpty()) map["$app$SEP$chat"] = entry
+    }
 
-    fun get(chat: String): Entry? = synchronized(map) { map[chat] }
+    /** 给了 [app] 就只认那个应用里的这个会话；不给就是最近一条叫这个名字的通知（任何应用）。 */
+    fun get(chat: String, app: String? = null): Entry? = synchronized(map) {
+        if (app.isNullOrEmpty()) map[chat] else map["$app$SEP$chat"]
+    }
 
-    fun names(): List<String> = synchronized(map) { map.keys.toList() }
+    fun names(): List<String> = synchronized(map) { map.keys.filter { SEP !in it } }
 }

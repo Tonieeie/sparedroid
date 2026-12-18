@@ -125,7 +125,7 @@ class Store:
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             for r in self.conn.execute(
-                    "SELECT * FROM commands WHERE state = 'pending' AND expires_at > ? ORDER BY created_at",
+                    "SELECT * FROM commands WHERE state = 'pending' AND expires_at > ? ORDER BY created_at, rowid",
                     (now,)).fetchall():
                 self.conn.execute("UPDATE commands SET state = 'sent', sent_at = ? WHERE id = ?", (now, r["id"]))
                 out.append({"id": r["id"], "type": r["type"], "args": json.loads(r["args"])})

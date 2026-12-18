@@ -1,0 +1,26 @@
+{
+  "rules": [
+    {
+      "name": "hours",
+      "keywords": ["营业时间", "几点开门", "几点关门", "opening hours", "open today"],
+      "reply": "我们的营业时间是周一到周五 9:00–18:00，周末休息 😊"
+    },
+    {
+      "name": "address",
+      "keywords": ["地址", "在哪", "怎么去", "address", "where are you"],
+      "reply": "地址：示例市示例路 1 号 2 楼（地铁 A 口出来右转 50 米）"
+    },
+    {
+      "name": "price",
+      "keywords": ["价格", "多少钱", "报价", "price", "how much"],
+      "reply": "价格表在这里：https://example.com/pricing ，有问题随时问我～"
+    }
+  ],
+  "away": {
+    "text": "您好，现在是非工作时间，我们上班后会第一时间回复您 🙏",
+    "hours": "09:00-18:00",
+    "days": "mon-fri",
+    "cooldown_minutes": 120
+  },
+  "groups": false
+}

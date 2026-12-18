@@ -90,6 +90,8 @@ Then say `@bot hello` in your test group.
 | `examples.keyword_faq:handle` | FAQ from a JSON file. No AI, no cost |
 | `examples.claude_qa:handle` | AI customer service with Claude, grounded in your knowledge file; hands off to a human when unsure |
 | `examples.order_intake:handle` | Formatted orders → validated → CSV → quote-reply the result later |
+| `examples.auto_reply` | Any chat app with a Reply button: keyword answers + out-of-hours away message |
+| `examples.ai_auto_reply` | Any chat app with a Reply button: Claude answers private messages, hands off when unsure |
 
 ## Write your own logic
 
@@ -123,6 +125,31 @@ Examples: `examples.notify_forward` (notifications → webhook), `examples.scree
 on a schedule, alert on change). Set `SPAREDROID_APPS` to the package names the phone may touch;
 everything else is invisible to it. The generic steps are new and not yet verified on a real device;
 the WeCom chat flow is. The Chinese README has the full requirements and setup tables.
+
+## Auto-reply in any chat app (0.6.0 server, 0.5.0 app)
+
+The phone reads a new-message notification and answers through the notification's own reply box:
+no unlocking, no opening the app. Works with apps whose notifications have a Reply button
+(WhatsApp, Telegram, Signal, Messenger, Google Messages, LINE, Slack, ...); WeChat's Android
+notifications have none and are skipped.
+
+```bash
+SPAREDROID_APPS=com.whatsapp,org.telegram.messenger,com.google.android.apps.messaging
+SPAREDROID_HANDLER=examples.auto_reply        # keyword answers + an out-of-hours "I'll get back to you"
+SPAREDROID_HANDLER=examples.ai_auto_reply     # or: Claude answers from your knowledge file
+```
+
+```python
+def on_notification(n, bot):
+    if n.can_quick_reply and not n.from_me and "opening hours" in n.latest.lower():
+        bot.quick_reply(n, "We're open 9:00-18:00, Monday to Friday.")
+```
+
+The examples guard against the usual auto-reply accidents: they never answer your own (echoed)
+messages, answer each message once, send the same answer to the same person at most every
+10 minutes (so two bots can't loop), skip group chats by default, and SpareDroid's rate limits
+still apply. `ai_auto_reply` sends nothing and alerts your team when the answer isn't in your
+knowledge file. New in this release and **not yet verified on a real device**.
 
 ## MCP: let an AI assistant use the phone
 
