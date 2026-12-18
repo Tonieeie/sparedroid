@@ -109,8 +109,13 @@ class BotAccessibilityService : AccessibilityService() {
 
     // ---------- 以下供 CommandRunner 在后台线程调用 ----------
 
-    fun openChat(chat: String) {
-        val entry = ChatRegistry.get(chat, WEWORK_PACKAGE) ?: ChatRegistry.get(chat)  // 聊天界面流程是企业微信的，同名时先认企业微信的会话
+    /**
+     * [app] 是服务器指定的聊天应用（企业微信 / 微信）。给了就只认那个应用里的这个会话，
+     * 免得企业微信群和微信群同名时进错地方；没给（旧服务器）就先认企业微信，再认任何应用。
+     */
+    fun openChat(chat: String, app: String = "") {
+        val entry = (if (app.isNotEmpty()) ChatRegistry.get(chat, app)
+                     else ChatRegistry.get(chat, WEWORK_PACKAGE) ?: ChatRegistry.get(chat))
             ?: throw CmdError("no_route", "最近没有收到「$chat」的通知，打不开这个会话（App 重启后要等对方再发一条）")
 
         val opts: Bundle? = if (Build.VERSION.SDK_INT >= 34) {
@@ -310,7 +315,7 @@ class BotAccessibilityService : AccessibilityService() {
             "${it.loadLabel(packageManager)} | ${it.activityInfo.name}"
         }))
         val chosen = pickChatShareTarget(targets)
-            ?: throw CmdError("no_share_target", "企业微信没有可接收文件分享的入口：${detail.optJSONArray("share_targets")}")
+            ?: throw CmdError("no_share_target", "$pkg 没有可以「发给聊天」的分享入口（朋友圈、收藏等不会选）：${detail.optJSONArray("share_targets")}")
         detail.put("share_target", chosen.activityInfo.name)
         intent.setClassName(chosen.activityInfo.packageName, chosen.activityInfo.name)
 
@@ -390,12 +395,15 @@ class BotAccessibilityService : AccessibilityService() {
             val label = r.loadLabel(packageManager).toString()
             val name = r.activityInfo.name
             var s = 0
-            if (label == "企业微信" || label.contains("同事") || label.contains("聊天")) s += 10
+            // 企业微信：「企业微信」「发给同事」；微信：「发送给朋友」
+            if (label == "企业微信" || label.contains("同事") || label.contains("聊天") || label.contains("发送给朋友")) s += 10
             if (name.contains("Share", ignoreCase = true) || name.contains("Forward", ignoreCase = true)) s += 3
-            if (listOf("微盘", "收藏", "邮件", "日程", "文档", "打印", "笔记").any { label.contains(it) }) s -= 20
+            // 微信的「朋友圈」「添加到微信收藏」绝不能选：发到朋友圈是公开的
+            if (listOf("微盘", "收藏", "邮件", "日程", "文档", "打印", "笔记", "朋友圈").any { label.contains(it) }) s -= 20
             return s
         }
-        return targets.maxByOrNull(::score)
+        // 只剩朋友圈 / 收藏这类入口时宁可不发（发到朋友圈是公开的），也不能退而求其次
+        return targets.maxByOrNull(::score)?.takeIf { score(it) >= 0 }
     }
 
     /** 不管前台是哪个 App，说出它是谁、屏幕上有哪些字 —— 卡住时报给服务器排查用。 */

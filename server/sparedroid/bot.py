@@ -39,6 +39,8 @@ log = logging.getLogger("sparedroid")
 READ_TTL_S = 120          # a reply nobody saw within 2 minutes is stale
 REPLY_TTL_S = 24 * 3600   # explicit / later replies
 FILE_TTL_S = 72 * 3600
+WECOM, WECHAT = "com.tencent.wework", "com.tencent.mm"
+CHAT_APPS = (WECOM, WECHAT)  # apps whose groups the @mention flow works in (open chat, type, tap Send)
 PHONE_SILENT_AFTER_S = 300
 
 Handler = Callable[[Message, "Bot"], "str | Reply | None"]
@@ -180,6 +182,9 @@ class Bot:
         app = p.get("package") or "com.tencent.wework"
         self.store.add_notification(app=app, chat=chat, title=p.get("title") or "",
                                     text=p.get("big_text") or p.get("text") or "", mentioned=bool(p.get("mentioned")))
+        if chat and app in CHAT_APPS:
+            # Which app this chat lives in, for replies and files sent later (even days later).
+            self.store.set_meta(f"chat_app:{chat}", app)
         self._hook("on_notification", Notification(
             app=app, title=p.get("title") or "", text=p.get("big_text") or p.get("text") or "",
             chat=chat, mentioned=bool(p.get("mentioned")), posted_at=(p.get("post_time") or 0) / 1000, raw=p))
@@ -201,7 +206,7 @@ class Bot:
             return
         sender, content = split_notification(p.get("text") or p.get("ticker") or "")
         log.info("%s mentioned the bot in %r; reading the chat", sender, chat)
-        self.store.enqueue("snapshot", {"chat": chat}, ttl_s=READ_TTL_S,
+        self.store.enqueue("snapshot", {"chat": chat, "app": app}, ttl_s=READ_TTL_S,
                            context={"purpose": "read", "sender": sender, "content": content, "app": app})
 
     def _on_result(self, p: dict) -> None:
@@ -242,7 +247,7 @@ class Bot:
         mention_first, body = strip_leading_mentions(text, self.cfg.bot_name)
         mid = self.store.add_message(chat=chat, sender=ctx.get("sender", ""), text=text, quote_key=norm(text))
         msg = Message(id=mid, chat=chat, sender=ctx.get("sender", ""), text=text,
-                      body=body, mention_first=mention_first, app=ctx.get("app", "com.tencent.wework"))
+                      body=body, mention_first=mention_first, app=ctx.get("app", WECOM))
         try:
             out = self.handler(msg, self)
         except Exception as exc:  # noqa: BLE001
@@ -339,13 +344,20 @@ class Bot:
                 return ""
             if quote:
                 cmd = self.store.enqueue("reply_quote", {"chat": m.chat, "quote_key": norm(m.text), "text": text,
-                                                         **self._labels()},
+                                                         "app": self._app_for(m.chat), **self._labels()},
                                          ttl_s=ttl_s, context={"purpose": purpose, "message": m.id})
             else:
-                cmd = self.store.enqueue("send_text", {"chat": m.chat, "text": text, **self._labels(),
-                                                       **self._quick()},
+                cmd = self.store.enqueue("send_text", {"chat": m.chat, "text": text, "app": self._app_for(m.chat),
+                                                       **self._labels(), **self._quick()},
                                          ttl_s=ttl_s, context={"purpose": purpose, "message": m.id})
             return cmd["id"]
+
+    def _app_for(self, chat: str) -> str:
+        """WeCom or WeChat: the app this chat's notifications last came from; else the first one allow-listed."""
+        app = self.store.get_meta(f"chat_app:{chat}")
+        if app:
+            return app
+        return next((a for a in CHAT_APPS if a in self.cfg.apps), WECOM)
 
     def _labels(self) -> dict:
         return {"send_label": self.cfg.send_label, "quote_label": self.cfg.quote_label}
@@ -395,7 +407,8 @@ class Bot:
         with self.lock:
             if not self._allow(chat):
                 return ""
-            return self.store.enqueue("send_text", {"chat": chat, "text": text, **self._labels(), **self._quick()},
+            return self.store.enqueue("send_text", {"chat": chat, "text": text, "app": self._app_for(chat),
+                                                    **self._labels(), **self._quick()},
                                       ttl_s=ttl_s,
                                       context={"purpose": "send"})["id"]
 
@@ -413,7 +426,8 @@ class Bot:
         with self.lock:
             self.store.enqueue("share_file",
                                {"chat": chat, "path": f"files/{cid}", "filename": filename or src.name,
-                                "caption": caption, "send_label": self.cfg.send_label},
+                                "caption": caption, "send_label": self.cfg.send_label,
+                                "package": self._app_for(chat)},
                                ttl_s=ttl_s, command_id=cid,
                                context={"purpose": "file", "file": str(dest.resolve()),
                                         "sha256": hashlib.sha256(data).hexdigest()})

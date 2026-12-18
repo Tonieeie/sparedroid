@@ -63,7 +63,7 @@ def test_reply_flows_back_with_sender_prefix(make_bot):
     [cmd] = converse(bot)
     assert cmd["type"] == "send_text" and cmd["args"] == {
         "chat": CHAT, "text": "@Alice echo:营业时间是几点", "expires_at": cmd["args"]["expires_at"],
-        "send_label": "发送", "quote_label": "引用", "prefer_quick": True}
+        "app": "com.tencent.wework", "send_label": "发送", "quote_label": "引用", "prefer_quick": True}
     assert alerts == []
 
 
@@ -284,3 +284,34 @@ def test_server_recognises_the_bot_name_when_the_phone_did_not(make_bot):
     bot.handle_events([ev("notification", {"chat": CHAT, "mentioned": False, "can_reply": True,
                                             "text": "Alice: hello everyone"})])
     assert bot.commands() == []
+
+
+# ---- WeChat: same @mention flow, commands go to com.tencent.mm ----
+
+WECHAT = "com.tencent.mm"
+
+
+def test_wechat_group_is_read_and_answered_in_wechat(make_bot, tmp_path):
+    bot, _ = make_bot(apps=("com.tencent.wework", WECHAT))
+    bot.handle_events([ev("notification", {"package": WECHAT, "chat": CHAT, "mentioned": True, "can_reply": True,
+                                           "text": "[2条]Alice: @mybot 营业时间是几点"})])
+    [snap] = bot.commands()
+    assert snap["type"] == "snapshot" and snap["args"]["app"] == WECHAT
+    report(bot, snap, screen=screen(BUBBLE))
+    [reply] = bot.commands()
+    assert reply["type"] == "send_text" and reply["args"]["app"] == WECHAT
+
+    f = tmp_path / "quote.pdf"
+    f.write_bytes(b"%PDF")
+    bot.send_file(CHAT, f)  # days later: still goes to the app the chat lives in
+    [share] = bot.commands()
+    assert share["type"] == "share_file" and share["args"]["package"] == WECHAT
+
+
+def test_chat_app_defaults_to_the_allow_listed_one(make_bot):
+    bot, _ = make_bot(apps=(WECHAT,))
+    bot.send("从没来过通知的群", "hi")
+    assert bot.commands()[0]["args"]["app"] == WECHAT
+    bot, _ = make_bot()
+    bot.send("从没来过通知的群", "hi")
+    assert bot.commands()[0]["args"]["app"] == "com.tencent.wework"

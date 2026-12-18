@@ -138,7 +138,7 @@ object CommandRunner {
                     if (text.isBlank()) throw CmdError("empty_text", "要发送的内容为空")
                     if (text.length > 4000) throw CmdError("text_too_long", "内容超过 4000 字")
                     touchedUi = true
-                    svc.openChat(chat)
+                    svc.openChat(chat, args.optString("app"))
                     svc.sendText(text, args.optString("send_label", "发送"))
                     result.put("chat", chat).put("method", "ui")
                 }
@@ -149,7 +149,7 @@ object CommandRunner {
                     val key = args.getString("quote_key")
                     if (text.isBlank()) throw CmdError("empty_text", "要发送的内容为空")
                     touchedUi = true
-                    svc.openChat(chat)
+                    svc.openChat(chat, args.optString("app"))
                     val why = svc.quoteMessage(key, args.optInt("max_pages", 5), args.optString("quote_label", "引用"))
                     result.put("chat", chat)
                     result.put("quoted", why == null)
@@ -179,7 +179,7 @@ object CommandRunner {
                 "snapshot" -> {
                     val chat = args.getString("chat")
                     touchedUi = true
-                    svc.openChat(chat)
+                    svc.openChat(chat, args.optString("app"))
                     Thread.sleep(500) // 等消息列表渲染完
                     result.put("chat", chat)
                     result.put("screen", svc.readScreen())

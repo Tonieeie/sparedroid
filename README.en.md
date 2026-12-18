@@ -2,15 +2,19 @@
 
 # SpareDroid
 
-**Turn a spare Android phone into an API for apps that have none**
+**WeCom / WeChat automation and customer-service bots, run by a spare Android phone**
 
-It listens to an app's notifications, reads its screen, and taps and types for you, only in the apps you
-allow-list. What to do with what it sees is a few lines of Python on your own server.
-First and most polished use case: **AI customer-service / order-taking bots in WeCom (企业微信) external groups.**
+When someone @-mentions it in a group, it reads the message, asks your code (or Claude) what to say,
+and sends the reply. Orders, quotes, FAQs, files after the job is done: a few lines of Python on your server.
 
-WeCom's official bots can't join external groups (groups with customers outside your company).
-SpareDroid lets an old Android phone sit in the group for you: when someone @-mentions it,
-it reads the message, asks your code what to say, and sends the reply.
+| | Status |
+|---|---|
+| **WeCom / 企业微信** (`com.tencent.wework`) | ✅ Main use case, long-running on a real phone. Works in external groups, which WeCom's official bots can't join |
+| **WeChat / 微信** (`com.tencent.mm`) | 🧪 Experimental: the same flow (open the chat from the notification, type, tap Send), **not yet verified on a real phone**. WeChat is stricter about automation; try it on a spare account |
+| WhatsApp / Telegram / SMS ... | Auto-reply through the notification's reply box (see below) |
+
+Underneath it is generic: it listens to notifications, reads screens, and taps and types, only in the apps
+you allow-list, so it can also wire other apps without an API into your systems.
 
 [中文](README.md) · [Quick start](#quick-start) · [Write your own logic](#write-your-own-logic)
 

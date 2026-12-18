@@ -31,7 +31,12 @@ def split_notification(text: str) -> tuple[str, str]:
     text = _NOTIFY_TAGS.sub("", text.strip()).strip()
     sender, sep, content = text.partition(" : ")
     if not sep:
-        sender, sep, content = text.partition(": ")
+        sender, sep, content = text.partition(": ")  # WeChat: 'Alice: ...'
+    if not sep:
+        # Full-width colon. Messages contain it too ("姓名：张三"), so only trust a short sender with no @.
+        head, sep, content = text.partition("：")
+        sender = head if sep and len(head) <= 40 and "@" not in head else ""
+        sep = sep if sender else ""
     return (sender.strip(), content.strip()) if sep else ("", text)
 
 

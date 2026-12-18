@@ -46,6 +46,9 @@ def test_norm_whitespace_matches_the_phone_app():
     ("[3条][有人@我]Bob Li : @bot 你好", ("Bob Li", "@bot 你好")),
     ("Carol: hi", ("Carol", "hi")),
     ("no sender", ("", "no sender")),
+    ("[2条]Alice: @bot 你好", ("Alice", "@bot 你好")),            # WeChat
+    ("[3条]王经理：@bot 下单", ("王经理", "@bot 下单")),            # full-width colon
+    ("@bot 姓名：张三", ("", "@bot 姓名：张三")),                  # a colon inside the message is not a sender
 ])
 def test_split_notification(raw, want):
     assert split_notification(raw) == want
