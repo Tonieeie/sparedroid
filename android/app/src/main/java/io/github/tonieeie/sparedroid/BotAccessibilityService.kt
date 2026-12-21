@@ -125,16 +125,24 @@ class BotAccessibilityService : AccessibilityService() {
                 ).toBundle()
         } else null
 
-        try {
-            entry.intent.send(this, 0, null, null, null, null, opts)
-        } catch (e: PendingIntent.CanceledException) {
-            throw CmdError("intent_canceled", "「$chat」的通知已失效，等对方再发一条")
+        // On Android 14–16 a notification PendingIntent can wake the process before
+        // the target chat Activity finishes attaching; retry the same intent if the
+        // first attempt does not surface a matching chat root.
+        var opened = false
+        repeat(3) { attempt ->
+            if (opened) return@repeat
+            try {
+                entry.intent.send(this, 0, null, null, null, null, opts)
+            } catch (e: PendingIntent.CanceledException) {
+                if (attempt == 0) {
+                    throw CmdError("intent_canceled", "「$chat」的通知已失效，等对方再发一条")
+                }
+            }
+            opened = waitFor(if (attempt == 0) 4_000 else 3_000) {
+                if (appRoots().any { titleMatches(it, chat) && findEditable(it) != null }) true else null
+            } ?: false
         }
-
-        waitFor(8_000) {
-            val root = appRoot() ?: return@waitFor null
-            if (titleMatches(root, chat) && findEditable(root) != null) true else null
-        } ?: throw CmdError(
+        if (!opened) throw CmdError(
             "chat_not_opened",
             "打开后没认出「$chat」的聊天界面（标题不符或没有输入框），已停止，不发送"
         )
@@ -506,9 +514,7 @@ class BotAccessibilityService : AccessibilityService() {
 
     /** 长按菜单常是单独的弹出窗口，不在 rootInActiveWindow 里，要遍历所有窗口找。 */
     private fun findInAllWindows(pred: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        val roots = windows.mapNotNull { it.root }.ifEmpty { listOfNotNull(rootInActiveWindow) }
-        for (root in roots) {
-            if (root.packageName?.toString() !in cfg.apps) continue
+        for (root in appRoots()) {
             var hit: AccessibilityNodeInfo? = null
             TreeDumper.walk(root) { n -> if (hit == null && n.isVisibleToUser && pred(n)) hit = n }
             if (hit != null) return hit
@@ -529,7 +535,7 @@ class BotAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             throw CmdError("launch_failed", "打开 $pkg 失败：${e.message}")
         }
-        waitFor(8_000) { if (rootInActiveWindow?.packageName?.toString() == pkg) true else null }
+        waitFor(8_000) { if (appRoots().any { it.packageName?.toString() == pkg }) true else null }
             ?: throw CmdError("launch_timeout", "$pkg 没有到前台。当前屏幕：${describeForeground()}")
     }
 
@@ -668,17 +674,33 @@ class BotAccessibilityService : AccessibilityService() {
 
     // ---------- 界面识别小工具 ----------
 
-    /**
-     * Active controlled-app window. WeChat may expose the chat editor in a
-     * secondary accessibility window after a notification opens the chat,
-     * while rootInActiveWindow still points at SpareDroid or the launcher.
-     */
-    private fun appRoot(): AccessibilityNodeInfo? {
-        rootInActiveWindow?.takeIf { it.packageName?.toString() in cfg.apps }?.let { return it }
-        return windows.asSequence()
-            .mapNotNull { it.root }
-            .firstOrNull { it.packageName?.toString() in cfg.apps && it.isVisibleToUser }
+    private fun countNodes(root: AccessibilityNodeInfo): Int {
+        var nodes = 0
+        TreeDumper.walk(root) { nodes++ }
+        return nodes
     }
+
+    /**
+     * Collect every controlled-app root across interactive windows and the active
+     * window, refresh each root, and keep the most populated tree per windowId.
+     * On Android 14–16 rootInActiveWindow can lag behind or expose a stale shell
+     * while the real chat hierarchy lives in a secondary window root.
+     */
+    private fun appRoots(): List<AccessibilityNodeInfo> {
+        val candidates = buildList {
+            windows.forEach { it.root?.let(::add) }
+            rootInActiveWindow?.let { add(it) }
+        }
+            .filter { it.packageName?.toString() in cfg.apps }
+            .onEach { runCatching { it.refresh() } }
+        return candidates
+            .groupBy { it.windowId }
+            .values
+            .map { sameWindow -> sameWindow.maxBy { countNodes(it) } }
+    }
+
+    private fun appRoot(): AccessibilityNodeInfo? =
+        appRoots().maxByOrNull { countNodes(it) }
 
     private fun screenSize(): String {
         val m = resources.displayMetrics
@@ -695,7 +717,7 @@ class BotAccessibilityService : AccessibilityService() {
         val r = Rect()
         TreeDumper.walk(root) { n ->
             if (hit) return@walk
-            val t = n.text?.toString()?.trim() ?: return@walk
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim() ?: return@walk
             n.getBoundsInScreen(r)
             if (r.top < limit && titleNameMatches(t, chat)) hit = true
         }

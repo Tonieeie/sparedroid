@@ -79,10 +79,12 @@ docker compose up -d        # includes Caddy with automatic HTTPS
 docker compose exec sparedroid sparedroid config   # prints one line for the phone
 ```
 
-On the phone: install WeCom and log in as the bot; install the APK from
+On the phone: install WeCom (or WeChat) and log in as the bot; install the APK from
 [Releases](https://github.com/Tonieeie/sparedroid/releases); grant **notification access**,
 **accessibility**, and **no battery restrictions**; copy the config line and tap
-「从剪贴板导入配置」 (import from clipboard). Details: [docs/phone-setup.md](docs/phone-setup.md).
+「从剪贴板导入配置」 (import from clipboard). For WeChat 8.0.52+, also enable Android's
+system **Select to Speak** in **Settings → Accessibility** so WeChat exposes its full UI
+tree instead of an empty shell (`chat_not_opened`). Details: [docs/phone-setup.md](docs/phone-setup.md).
 
 Then say `@bot hello` in your test group.
 
