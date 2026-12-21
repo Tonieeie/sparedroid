@@ -668,9 +668,17 @@ class BotAccessibilityService : AccessibilityService() {
 
     // ---------- 界面识别小工具 ----------
 
-    /** 前台窗口，前提是它属于受控应用；否则 null —— 没列出的应用一律不读不点。 */
-    private fun appRoot(): AccessibilityNodeInfo? =
-        rootInActiveWindow?.takeIf { it.packageName?.toString() in cfg.apps }
+    /**
+     * Active controlled-app window. WeChat may expose the chat editor in a
+     * secondary accessibility window after a notification opens the chat,
+     * while rootInActiveWindow still points at SpareDroid or the launcher.
+     */
+    private fun appRoot(): AccessibilityNodeInfo? {
+        rootInActiveWindow?.takeIf { it.packageName?.toString() in cfg.apps }?.let { return it }
+        return windows.asSequence()
+            .mapNotNull { it.root }
+            .firstOrNull { it.packageName?.toString() in cfg.apps && it.isVisibleToUser }
+    }
 
     private fun screenSize(): String {
         val m = resources.displayMetrics
