@@ -25,6 +25,7 @@ Check in this order — each step depends on the previous one:
 |---|---|---|
 | `no_route` | the app can't open that chat: no notification from it since the app (re)started | wait for the next message in that chat; files are unaffected |
 | `chat_not_opened` | opened something, but the title / input box didn't match | screen dump in `data/dumps/*error_screen*`; may need adapting |
+| `chat_changed` | the chat was open, but was no longer in front just before typing; nothing was sent | someone or something else used the phone (popup, call); keep the phone dedicated |
 | `not_target_app` / `not_allowed_app` | foreground app is not allow-listed | add the package to the app list (if appropriate) |
 | `no_input` | no unique input box (voice-input mode, or several boxes) | switch the chat to keyboard input |
 | `no_send_button` | no button labelled 发送 | other app / language: set `SPAREDROID_SEND_LABEL` |

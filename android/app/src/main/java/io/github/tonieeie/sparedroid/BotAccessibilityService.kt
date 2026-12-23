@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import org.json.JSONObject
 
 class CmdError(val code: String, message: String) : Exception(message)
@@ -131,10 +132,17 @@ class BotAccessibilityService : AccessibilityService() {
             throw CmdError("intent_canceled", "「$chat」的通知已失效，等对方再发一条")
         }
 
-        waitFor(8_000) {
-            val root = appRoot() ?: return@waitFor null
-            if (titleMatches(root, chat) && findEditable(root) != null) true else null
-        } ?: throw CmdError(
+        var opened = waitFor(8_000) { chatRoot(chat, app) }
+        if (opened == null) {
+            // 新版安卓上，第一次点通知可能只把应用进程叫醒、没进到会话，所以再点一次同一条通知。
+            // 有的通知只能点一次，这时会报已失效 —— 不算新错误，接着等就行。
+            try {
+                entry.intent.send(this, 0, null, null, null, null, opts)
+            } catch (_: PendingIntent.CanceledException) {
+            }
+            opened = waitFor(6_000) { chatRoot(chat, app) }
+        }
+        if (opened == null) throw CmdError(
             "chat_not_opened",
             "打开后没认出「$chat」的聊天界面（标题不符或没有输入框），已停止，不发送"
         )
@@ -156,8 +164,14 @@ class BotAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun sendText(text: String, sendLabel: String = "发送") {
-        val root = appRoot() ?: throw CmdError("not_target_app", "当前前台不是受控应用（见设置页的应用列表）")
+    /**
+     * 在会话 [chat] 里发一句话。[openChat] 核对过之后，引用、翻页要花好几秒，界面可能已经变了，
+     * 所以填字前再核对一次；核对的和填字的是同一个窗口，后面找「发送」、确认发出也只看这个窗口。
+     */
+    fun sendText(text: String, chat: String, app: String = "", sendLabel: String = "发送") {
+        val root = waitFor(2_000) { chatRoot(chat, app) }
+            ?: throw CmdError("chat_changed", "填字前再核对时，前台已经不是「$chat」的聊天界面，已停止，没有发送")
+        val window = root.windowId
         val input = findEditable(root)
             ?: throw CmdError("no_input", "没找到输入框（可能处于语音输入模式）")
 
@@ -170,13 +184,13 @@ class BotAccessibilityService : AccessibilityService() {
         }
 
         // 填字后"发送"按钮才会出现（空输入框时那个位置是"+"）。
-        val sendBtn = waitFor(3_000) { appRoot()?.let { findByExactText(it, sendLabel) } }
+        val sendBtn = waitFor(3_000) { appRoot()?.takeIf { it.windowId == window }?.let { findByExactText(it, sendLabel) } }
             ?: throw CmdError("no_send_button", "填字后没出现「$sendLabel」按钮")
         if (!click(sendBtn)) throw CmdError("click_failed", "点「$sendLabel」失败")
 
         // 发出去的判据：输入框被清空。没清空就如实报"不确定"，交给人看，不重试（防重复发送）。
         waitFor(3_000) {
-            val r = appRoot() ?: return@waitFor null
+            val r = appRoot()?.takeIf { it.windowId == window } ?: return@waitFor null
             val e = findEditable(r) ?: return@waitFor null
             val now = e.text?.toString().orEmpty()
             if (now != text) true else null
@@ -529,7 +543,7 @@ class BotAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             throw CmdError("launch_failed", "打开 $pkg 失败：${e.message}")
         }
-        waitFor(8_000) { if (rootInActiveWindow?.packageName?.toString() == pkg) true else null }
+        waitFor(8_000) { if (foregroundPackage() == pkg) true else null }
             ?: throw CmdError("launch_timeout", "$pkg 没有到前台。当前屏幕：${describeForeground()}")
     }
 
@@ -586,7 +600,7 @@ class BotAccessibilityService : AccessibilityService() {
     }
 
     /** 当前前台应用的包名（给结果里带上，方便服务器确认读的是谁）。 */
-    fun foregroundPackage(): String? = rootInActiveWindow?.packageName?.toString()
+    fun foregroundPackage(): String? = activeRoot()?.packageName?.toString()
 
     // ---------- 第一批新增：长按、滑动、等文字、截图、通知按钮、快捷回复 ----------
 
@@ -668,9 +682,34 @@ class BotAccessibilityService : AccessibilityService() {
 
     // ---------- 界面识别小工具 ----------
 
-    /** 前台窗口，前提是它属于受控应用；否则 null —— 没列出的应用一律不读不点。 */
+    /** 前台窗口的根节点，不管属于哪个应用。系统偶尔不直接给，就从窗口列表里找标着「活动」的那个。 */
+    private fun activeRoot(): AccessibilityNodeInfo? =
+        rootInActiveWindow ?: windows.firstOrNull { it.isActive }?.root
+
+    /**
+     * 前台窗口，前提是它属于受控应用；否则 null —— 没列出的应用一律不读不点。
+     * 前台窗口读出来是空壳时，换成同一个应用里有内容的那个窗口，规则见 [pickWindow]。
+     */
     private fun appRoot(): AccessibilityNodeInfo? =
-        rootInActiveWindow?.takeIf { it.packageName?.toString() in cfg.apps }
+        pickWindow(activeRoot()?.let(::candidate), cfg.apps) {
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                .mapNotNull { it.root }.map(::candidate)
+        }
+
+    private fun candidate(root: AccessibilityNodeInfo) =
+        WindowCandidate(root.windowId, root.packageName?.toString(), root) {
+            // 空壳可能只是系统缓存旧了：刷新一次再看
+            hasContent(root) || (root.refresh() && hasContent(root))
+        }
+
+    private fun hasContent(root: AccessibilityNodeInfo): Boolean = TreeDumper.any(root) {
+        it.isEditable || !it.text.isNullOrBlank() || !it.contentDescription.isNullOrBlank()
+    }
+
+    /** 前台正是会话 [chat]（应用对、标题对、有唯一的输入框）时返回它的根节点，否则 null。 */
+    private fun chatRoot(chat: String, app: String): AccessibilityNodeInfo? = appRoot()?.takeIf {
+        (app.isEmpty() || it.packageName?.toString() == app) && titleMatches(it, chat) && findEditable(it) != null
+    }
 
     private fun screenSize(): String {
         val m = resources.displayMetrics
@@ -687,9 +726,12 @@ class BotAccessibilityService : AccessibilityService() {
         val r = Rect()
         TreeDumper.walk(root) { n ->
             if (hit) return@walk
-            val t = n.text?.toString()?.trim() ?: return@walk
+            val text = n.text?.toString()?.trim().orEmpty()
+            val same = if (text.isNotEmpty()) titleNameMatches(text, chat)
+                       else titleDescriptionMatches(n.contentDescription?.toString().orEmpty(), chat)
+            if (!same) return@walk
             n.getBoundsInScreen(r)
-            if (r.top < limit && titleNameMatches(t, chat)) hit = true
+            if (r.top < limit) hit = true
         }
         return hit
     }

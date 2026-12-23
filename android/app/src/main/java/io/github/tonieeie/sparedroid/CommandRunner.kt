@@ -139,7 +139,7 @@ object CommandRunner {
                     if (text.length > 4000) throw CmdError("text_too_long", "内容超过 4000 字")
                     touchedUi = true
                     svc.openChat(chat, args.optString("app"))
-                    svc.sendText(text, args.optString("send_label", "发送"))
+                    svc.sendText(text, chat, args.optString("app"), args.optString("send_label", "发送"))
                     result.put("chat", chat).put("method", "ui")
                 }
                 "reply_quote" -> {
@@ -157,7 +157,7 @@ object CommandRunner {
                         result.put("quote_failed", why)
                         if (!args.optBoolean("fallback_plain", true)) throw CmdError("quote_failed", why)
                     }
-                    svc.sendText(text, args.optString("send_label", "发送"))
+                    svc.sendText(text, chat, args.optString("app"), args.optString("send_label", "发送"))
                 }
                 "share_file" -> {
                     // 下载服务器上的文件（如 PDF），分享到指定会话；caption 作为留言一起发
