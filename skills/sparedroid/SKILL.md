@@ -9,7 +9,7 @@ SpareDroid has two halves:
 
 - **Phone app** (Android 8+, not HarmonyOS): listens to notifications, reads the screen and taps / types
   through Android's accessibility service — only in allow-listed apps.
-- **Server** (Python 3.10+, `pip install sparedroid` or Docker): decides what to do. User logic is a Python
+- **Server** (Python 3.10+, `pip install ./server` from a clone, or Docker): decides what to do. User logic is a Python
   module with up to four functions; `sparedroid mcp` exposes the phone to AI assistants.
 
 Repo: https://github.com/Tonieeie/sparedroid — read its README for anything this skill does not cover.
@@ -57,7 +57,7 @@ Easiest in Claude Code: install the plugin, which bundles this skill and the MCP
 directory holding `.env` and `data/` (and whether to stay read-only):
 
 ```bash
-pip install "sparedroid[mcp]"
+pip install "sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"
 claude plugin marketplace add Tonieeie/sparedroid
 claude plugin install sparedroid@sparedroid
 ```
@@ -65,7 +65,7 @@ claude plugin install sparedroid@sparedroid
 Or add only the MCP server by hand:
 
 ```bash
-pip install "sparedroid[mcp]"
+pip install "sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"
 claude mcp add sparedroid -e SPAREDROID_HOME=/path/to/sparedroid -- sparedroid mcp
 ```
 

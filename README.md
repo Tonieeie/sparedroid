@@ -251,7 +251,7 @@ def on_screen(screen, bot):
 不想写代码？SpareDroid 自带 MCP 服务，Claude Code、Claude Desktop、Cursor 接上就能「看屏幕、点按钮、读群消息、回复」：
 
 ```bash
-pip install "sparedroid[mcp]"
+pip install "sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"
 claude mcp add sparedroid -e SPAREDROID_HOME=/path/to/sparedroid -- sparedroid mcp
 ```
 

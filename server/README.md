@@ -5,8 +5,8 @@ API for apps that have none. It listens to notifications, reads screens and acts
 First use case: WeCom (企业微信) bots in external groups.
 
 ```bash
-pip install sparedroid            # core, standard library only
-pip install "sparedroid[ai]"      # + the Claude customer-service example
+pip install "sparedroid @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"        # core, standard library only
+pip install "sparedroid[ai] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"    # + the Claude client for the AI examples
 sparedroid serve
 ```
 

@@ -21,7 +21,7 @@ MCP 服务不直接连手机。它往 `sparedroid serve` 用的同一个数据�
 ## 安装
 
 ```bash
-pip install "sparedroid[mcp]"
+pip install "sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"
 ```
 
 ### Claude Code

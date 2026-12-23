@@ -88,7 +88,7 @@ reply "HANDOFF" otherwise and `bot.alert` the team. Never let the model decide t
 ## Ready-made examples
 
 `examples.echo:handle`, `examples.keyword_faq:handle`, `examples.claude_qa:handle` (needs `ANTHROPIC_API_KEY`,
-`pip install "sparedroid[ai]"`), `examples.order_intake:handle`, `examples.notify_forward`,
+`pip install "./server[ai]"` from a clone), `examples.order_intake:handle`, `examples.notify_forward`,
 `examples.screen_watch`, `examples.auto_reply`, `examples.ai_auto_reply`. Read the docstring at the top of each for its environment variables.
 
 ## Testing a handler without a phone
