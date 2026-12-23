@@ -22,7 +22,7 @@
     "sparedroid_home": {
       "type": "directory",
       "title": "SpareDroid directory",
-      "description": "The directory where `sparedroid serve` runs (it holds .env and data/). Install the server first: pip install \"sparedroid[mcp]\".",
+      "description": "The directory where `sparedroid serve` runs (it holds .env and data/). Install the server first: pip install \"sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server\".",
       "required": true
     },
     "readonly": {

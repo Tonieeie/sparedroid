@@ -158,7 +158,7 @@ knowledge file. New in this release and **not yet verified on a real device**.
 ## MCP: let an AI assistant use the phone
 
 ```bash
-pip install "sparedroid[mcp]"
+pip install "sparedroid[mcp] @ git+https://github.com/Tonieeie/sparedroid#subdirectory=server"
 claude mcp add sparedroid -e SPAREDROID_HOME=/path/to/sparedroid -- sparedroid mcp
 ```
 
