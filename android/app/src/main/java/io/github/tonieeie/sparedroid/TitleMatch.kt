@@ -23,3 +23,10 @@ fun titleNameMatches(title: String, chat: String): Boolean {
     val stem = t.replace(MEMBER_COUNT, "").replace(TRAILING_ELLIPSIS, "")
     return stem.length >= MIN_TITLE_PREFIX && stem.length < chat.length && chat.startsWith(stem)
 }
+
+/**
+ * 标题没有文字、只有无障碍描述时用。描述里什么都可能有（按钮名、头像说明），
+ * 所以只认完全一致（可带成员数），不认截短的开头。
+ */
+fun titleDescriptionMatches(desc: String, chat: String): Boolean =
+    chat.isNotEmpty() && (desc.trim() == chat || desc.trim().replace(MEMBER_COUNT, "") == chat)

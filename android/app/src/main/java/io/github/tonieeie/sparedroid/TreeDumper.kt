@@ -55,6 +55,18 @@ object TreeDumper {
         rec(root)
     }
 
+    /** 有没有哪个节点满足 [pred]；找到就停，不走完整棵树。 */
+    fun any(root: AccessibilityNodeInfo, pred: (AccessibilityNodeInfo) -> Boolean): Boolean {
+        var count = 0
+        fun rec(n: AccessibilityNodeInfo): Boolean {
+            if (count++ >= MAX_NODES) return false
+            if (pred(n)) return true
+            for (i in 0 until n.childCount) if (n.getChild(i)?.let { rec(it) } == true) return true
+            return false
+        }
+        return rec(root)
+    }
+
     private fun describe(n: AccessibilityNodeInfo): JSONObject = JSONObject().apply {
         n.className?.let { put("cls", it.toString().substringAfterLast('.')) }
         n.text?.let { put("text", it.toString()) }
